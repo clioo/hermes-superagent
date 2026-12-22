@@ -324,6 +324,20 @@ class LoopTests(unittest.TestCase):
             with self.assertRaises(ValueError):
                 self.loop.answer("T-1", bad)
 
+    def test_question_survives_the_notice_hermes_appends(self):
+        notice = "\n\n⚠️ File-mutation verifier: 1 file edit(s) FAILED\n  • `a.py`"
+        self.assertEqual(loop.question("Done\nQUESTION: which one?" + notice), "which one?")
+        self.assertIsNone(loop.question("Done\nREADY" + notice))
+
+    def test_interrupted_turn_is_not_out_of_quota(self):
+        job = str(self.path.parent / "T-9")
+        Path(job + ".job").write_text("{}")
+        log = "export WEB_RATE_LIMIT_MAX=3000"
+        for late, limited in ((True, False), (False, True)):
+            with mock.patch.object(loop, "converse", return_value=(130, log, "", late, "")):
+                loop.turn(job)
+            self.assertIs(json.loads(Path(job + ".result").read_text())["limited"], limited)
+
     def test_release_also_resumes_a_question(self):
         self.run_tick([self.item(prompt="ASK")])
         self.run_tick()

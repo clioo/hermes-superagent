@@ -44,6 +44,7 @@ KEY = re.compile(r"[A-Za-z0-9][A-Za-z0-9._/#-]{0,119}")
 SESSION = re.compile(r"^session_id:\s*(\S+)\s*$", re.M)
 LIMITED = re.compile(r"\b429\b|rate.?limit|usage limit|quota|insufficient.?(credit|balance)", re.I)
 QUESTION = "QUESTION:"
+NOTE = re.compile(r"^⚠️ File-mutation verifier:", re.M)
 # Turns beyond the daily cap that only a person's message may use.
 MARGIN = 3
 # Characters kept from each message, and messages handed to one turn.
@@ -134,6 +135,8 @@ def envelope(batch):
 
 
 def question(answer):
+    # Hermes may append this notice after the agent's own last line.
+    answer = NOTE.split(answer)[0]
     lines = [x.strip() for x in answer.splitlines() if x.strip() and not SESSION.search(x)]
     if not lines or not lines[-1].startswith(QUESTION):
         return None
@@ -582,7 +585,8 @@ def turn(base):
             answer=out.strip(),
             before=before,
             # A successful turn may mention rate limits as part of its work.
-            limited=bool(code and LIMITED.search(err + out)),
+            # An interrupted one ends with raw tool output, which proves nothing either.
+            limited=bool(code and not late and LIMITED.search(err[-3000:] + out[-3000:])),
             error=err[-2000:] if code else "",
         ),
     )

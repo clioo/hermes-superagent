@@ -51,6 +51,7 @@ If the messages could not be read, leave `inbox` out: an empty list means there 
 - Each turn holds an operating system lock. A crash frees it and the ticket resumes with nothing to repair.
 - A technical failure is not a lack of progress. It is retried on the next tick and then with growing waits of up to one hour. A new signal, a person's message, `answer` or `release` ends the wait.
 - After an interrupted or failed turn, the next one starts by checking git, the pull request and running processes before repeating anything.
+- If a crash leaves the session paused, the loop drops the lost turn with `hermes sessions discard` and continues in the same session. Nothing is replayed.
 - If the session no longer exists, the next attempt opens a new one.
 - If the source repeats a ticket, the first row is used and you hear about it once.
 - Running out of quota pauses every ticket and counts against none.

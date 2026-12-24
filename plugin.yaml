@@ -1,5 +1,5 @@
 name: hermes-superagent
 label: Hermes Superagent
 kind: standalone
-version: 1.0.1
+version: 1.0.2
 description: A teammate that finishes tickets in the same session and notices work nobody assigned.

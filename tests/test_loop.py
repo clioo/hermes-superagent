@@ -555,6 +555,37 @@ class LoopTests(unittest.TestCase):
         self.assertIn("repeats", " ".join(self.run_tick(rows)))
         self.assertNotIn("CRASH", "".join(c[1] for c in self.calls()))
 
+    def test_a_session_paused_by_a_crash_is_released_and_continues(self):
+        agent = self.root / "hermes.py"
+        agent.write_text("""
+import json, sys
+from pathlib import Path
+root, args = Path(__file__).parent, sys.argv[1:]
+with (root / "calls").open("a") as f:
+    f.write(json.dumps([args, "", ""]) + "\\n")
+if "discard" in args:
+    if (root / "refuse").exists():
+        raise SystemExit(1)
+    (root / "free").touch()
+elif (root / "free").exists():
+    print("answer")
+else:
+    print("This chat is paused.\\n/discard abc123\\n\\nsession_id: s-0", file=sys.stderr)
+    raise SystemExit(3)
+""")
+        spec = dict(argv=[sys.executable, str(agent), "chat"], session="s-0")
+        (self.root / "refuse").touch()
+        loop.turn(self.job(**spec))
+        self.assertEqual(loop.read(self.root / "x.result", None)["code"], 3)
+        self.assertEqual(len(self.calls()), 2)  # It does not insist.
+        (self.root / "refuse").unlink()
+        loop.turn(self.job(**spec, before_resume="/model x"))
+        result = loop.read(self.root / "x.result", None)
+        self.assertEqual((result["code"], result["answer"]), (0, "answer"))
+        calls = [args for args, _, _ in self.calls()][2:]
+        self.assertEqual(calls[1], ["sessions", "discard", "s-0", "--admission", "abc123", "--yes"])
+        self.assertEqual(len(calls), 4)  # Paused, discard, before_resume, prompt.
+
     def test_a_vanished_session_is_replaced_and_other_errors_are_not(self):
         gone = [
             "No session found matching 's-9'. Use 'hermes sessions list' to see available sessions",
